@@ -55,7 +55,27 @@ REG_FAULT_COM = 0x5E    # 2 bayt
 REG_FAULT_SYS = 0x60    # 1 bayt
 REG_FAULT_DEV = 0x61    # 2 bayt (çip arızaları)
 REG_FAULT_GPI = 0x63    # 1 bayt
-REG_MASK_DEV = 0x6B     # 2 bayt; TI örneği 0x8000 yazar: kullanıcı checksum arızasını maskele
+REG_MASK_DEV = 0x6B     # 2 bayt; bit15 kullanıcı checksum, bit14 fabrika checksum, bit13 analog arıza
+REG_COMP_UV = 0x8C      # karşılaştırıcı UV eşiği: bit7-1 = n, V = 0.7 + 0.025 n  (0.7-3.875 V)
+REG_COMP_OV = 0x8D      # karşılaştırıcı OV eşiği: bit7-1 = n, V = 2.0 + 0.025 n  (2.0-5.175 V)
+REG_CSUM = 0xF0         # 4 bayt: saklı kullanıcı checksum'ı (RAM; EEPROM'a ayrıca yakılmadıkça kalıcı değil)
+REG_CSUM_RSLT = 0xF4    # 4 bayt: o anki hesaplanan checksum
+
+# DEV_CNTRL bitleri
+DEV_CNTRL_SOFT_RESET = 0x80   # cihazı reset durumuna döndürür (RAM kayıtları EEPROM'dan yeniden yüklenir)
+DEV_CNTRL_AUTO_ADDRESS = 0x08
+
+# DEVCONFIG (veri sayfası SLUSC51C 7.6.3.9):
+#   bit5 REG_DISABLE, bit4 ADDR_SEL (1 = otomatik adresleme), bit3-2 COMP_CONFIG
+#   (0 = OV+UV karşılaştırıcı açık, 1 = yalnız OV, 2 = kapalı), bit1 COMP_HYST_EN,
+#   bit0 UNLATCHED_FAULT (1 = arızalar kendiliğinden temizlenir, yazma etkisiz).
+# TI SLVA617 örneği 0x19 yazar (karşılaştırıcı kapalı + kilitlenmeyen arıza). Bu
+# EVM'de FAULT_SUM 0x0980'de takılı kalmanın nedeni buydu: açılışta NCHAN=16 iken
+# kullanılmayan 9-16 kanallarının 0 V'u karşılaştırıcı UV'yi (FAULT_2UV) kilitliyor,
+# unlatched moda arıza varken geçilince bu bitler birbirini "analog die arızası"
+# sayıp hiç temizlenmiyor ve yazmalar etkisiz kalıyor (7.3.12.4.1).
+# Bu yüzden: kilitli (latched) arıza, karşılaştırıcılar açık, eşikler Ayarlar'dan.
+DEVCONFIG_VALUE = 0x10
 
 # FAULT_SUM bitleri (veri sayfası; TI E2E'de UV=bit15, OV=bit14 doğrulandı)
 FAULT_SUM_BITS = {
@@ -84,6 +104,59 @@ FAULT_DETAIL_REGS = {
     7: (REG_FAULT_DEV, 2, False),
     6: (REG_FAULT_GPI, 1, False),
 }
+
+
+# Ayrıntı kayıtlarının bitleri (veri sayfası 7.6.3.37, 7.6.3.38)
+FAULT_SYS_BITS = {
+    7: "SYS_RESET (reset/uyanma sonrası, normal)",
+    6: "COMM_TIMEOUT (haberleşme zaman aşımı)",
+    5: "VDIG_WAKE_FAULT",
+    4: "INT_TEMP_FAULT (iç sıcaklık)",
+    3: "VDIG_FAULT",
+    2: "VM_FAULT",
+    1: "VP_FAULT",
+    0: "VP_CLAMP",
+}
+FAULT_DEV_BITS = {
+    15: "USER_CKSUM_ERR (kullanıcı kayıt checksum'ı uyuşmuyor)",
+    14: "FACT_CKSUM_ERR (fabrika checksum'ı)",
+    13: "ANALOG_FAULT_ERR",
+    12: "HREF_FAULT",
+    11: "HREF_GND_FAULT",
+    4: "ADC_CAL_ERR",
+    3: "USER_ECC_COR",
+    2: "USER_ECC_ERR",
+    1: "FACT_ECC_COR",
+    0: "FACT_ECC_ERR",
+}
+
+
+def decode_bits(value: int, names: dict) -> str:
+    out = [names.get(b, f"bit{b}") for b in sorted(names, reverse=True) if value & (1 << b)]
+    rest = value & ~sum(1 << b for b in names)
+    if rest:
+        out.append(f"tanımsız 0x{rest:X}")
+    return ", ".join(out) or "-"
+
+
+def comp_uv_code(v: float) -> int:
+    """Karşılaştırıcı UV eşiği [V] -> COMP_UV kayıt değeri (25 mV adım, 0.7-3.875 V)."""
+    n = max(0, min(127, round((v - 0.7) / 0.025)))
+    return n << 1
+
+
+def comp_ov_code(v: float) -> int:
+    """Karşılaştırıcı OV eşiği [V] -> COMP_OV kayıt değeri (25 mV adım, 2.0-5.175 V)."""
+    n = max(0, min(127, round((v - 2.0) / 0.025)))
+    return n << 1
+
+
+def comp_uv_volts(code: int) -> float:
+    return 0.7 + 0.025 * (code >> 1)
+
+
+def comp_ov_volts(code: int) -> float:
+    return 2.0 + 0.025 * (code >> 1)
 
 
 def decode_fault_sum(fs: int) -> List[str]:

@@ -44,8 +44,12 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
 
 ### Bilinen durumlar
 
-- Açılışta FAULT_SUM = 0x0980 (CMPUV, SYS, CHIP). Ayrıntı ve çözüm için
-  `docs/ARIZALAR.md` (varsa) ve olay günlüğüne bak.
+- Eski başlatmada FAULT_SUM = 0x0980 (CMPUV 9-16, SYS_RESET, USER_CKSUM_ERR) takılı
+  kalıyordu. v0.5'te düzeltildi: SOFT_RESET, DEVCONFIG = 0x10 (latched, 0x19 DEĞİL),
+  NCHAN, CSUM ← CSUM_RSLT, FAULT_SUM ← 0xFFC0. Ayrıntı: README "v0.5" paragrafı ve
+  `bms_ui/bq76pl455.py` içindeki DEVCONFIG_VALUE yorumu. Emülatör bu modeli taklit eder
+  (`--ariza`, `--takili`); gerçek EVM'de doğrulaması `tools/bq_tani.py` ile yapılır.
+- Veri sayfası: bq76PL455A-Q1 SLUSC51C (tam sürüm; SLUSBW1 kısa sürümde kayıt haritası yok).
 - 4 AUX sıcaklık girişi ~4.97 V okuyor: NTC bağlı değil (açık devre → NaN).
 
 ## Yapı

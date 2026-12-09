@@ -670,7 +670,9 @@ class MainWindow(QMainWindow):
                 c.bq_init = self.chk_bq_init.isChecked()
                 t = BqDirectTransport(c.bq_port, c.bq_baud, self.cfg.cell.n_cells,
                                       self.cfg.cell.n_temps, init_device=c.bq_init,
-                                      ntc=(c.bq_ntc_vref, c.bq_ntc_rpull, c.bq_ntc_r25, c.bq_ntc_beta))
+                                      ntc=(c.bq_ntc_vref, c.bq_ntc_rpull, c.bq_ntc_r25, c.bq_ntc_beta),
+                                      comp_uv_v=self.cfg.limits.cell_uv_fault,
+                                      comp_ov_v=self.cfg.limits.cell_ov_fault)
             elif kind == "serial":
                 c.serial_port = self.cmb_port.currentText().strip()
                 c.serial_baud = int(self.cmb_baud.currentText())

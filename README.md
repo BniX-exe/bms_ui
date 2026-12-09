@@ -1,4 +1,4 @@
-# BMS İzleme Arayüzü (v0.4.0)
+# BMS İzleme Arayüzü (v0.5.0)
 
 8 seri Li-ion hücreli test düzeneği için PC arayüzü:
 **TI bq76PL455EVM** (hücre gerilimi, sıcaklık, dengeleme) + **LAUNCHXL-TMS57004**
@@ -106,11 +106,30 @@ ve alarmları izleyebilirsiniz.
 v0.4 ile: bağlanırken cihaz yanıt vermezse 3 kez, her seferinde daha uzun
 bekleyerek uyandırılır. FAULT_SUM değiştiğinde olay günlüğüne bitlerin anlamı
 (UV, OV, CMPUV, SYS, CHIP ...) ve ilgili ayrıntı kaydı yazılır (ör. karşılaştırıcı
-düşük gerilim hangi kanallarda). TI örnek kodundaki gibi kullanıcı EEPROM checksum
-arızası maskelenir (MASK_DEV 0x6B <- 0x8000). **Arızaları temizle** düğmesi
-FAULT_SUM <- 0xFFC0 ve STATUS <- 0x38 yazar. Açık/kısa devre sıcaklık girişleri
-gerilimleriyle birlikte günlüğe yazılır. Emülatörde bu durum
-`python tools/bq_emulator.py --ariza --uykulu 6` ile denenebilir.
+düşük gerilim hangi kanallarda, FAULT_SYS / FAULT_DEV bit adları).
+
+**v0.5: FAULT_SUM 0x0980 (CMPUV + SYS + CHIP) düzeltmesi.** Nedeni (veri sayfası
+SLUSC51C 7.3.12): açılışta NCHAN = 16 iken kullanılmayan 9-16 kanalları 0 V okur ve
+karşılaştırıcı UV'yi (FAULT_2UV) kilitler; TI örneğindeki DEVCONFIG = 0x19 ise
+arızalar varken *unlatched* moda geçer. Bu modda FAULT_2UV bitleri birbirini
+"analog arıza" sayıp hiç temizlenmez ve temizleme yazmaları etkisiz kalır. CHIP,
+yapılandırma yazmalarının kullanıcı checksum'ını (CSUM) bozmasından gelir; MASK_DEV
+yalnızca yenisini engeller. Bağlanırken artık:
+1. SOFT_RESET (önceki oturumdan takılı kalmış durumu siler, güç kesilmez),
+2. DEVCONFIG = 0x10 (kilitli arıza, karşılaştırıcılar açık), otomatik adresleme,
+3. MASK_DEV, NCHAN = hücre sayısı, kanal/örnekleme ayarları, karşılaştırıcı eşikleri
+   (COMP_UV/OV = Ayarlar'daki arıza limitleri, 2.80 V / 4.25 V),
+4. CSUM ← CSUM_RSLT (yalnızca RAM; EEPROM'a yazılmaz), FAULT_SUM ← 0xFFC0, STATUS ← 0x38,
+5. DEVCONFIG/NCHAN/eşikler geri okunup günlüğe yazılır.
+
+**Arızaları temizle** düğmesi 4. adımı tekrarlar. Temizlemeden sonra kalan arıza
+gerçek bir koşuldur (ör. bir hücre karşılaştırıcı eşiğinin altında). TI EVM kılavuzu
+(SLUUBA7) kullanılmayan hücre girişlerinin (9-16) kablo demetinde en üst hücre
+bağlantısına (hücre 8'in + ucu) kısa devre edilmesini ister; bu yapılmamışsa
+yapılması önerilir. Açık/kısa devre sıcaklık girişleri gerilimleriyle birlikte
+günlüğe yazılır (AUX girişleri EVM'de 10 kΩ ile ~5.3 V'a çekili, NTC yokken ~4.97 V
+okunur). Emülatörde: `python tools/bq_emulator.py --ariza --uykulu 6` (açılış
+durumu) veya `--takili` (eski başlatmayla takılı kalmış cihaz).
 
 TI GUI'sini kullanırken taktığınız FTDI TTL-232R-5V kablosunu EVM'in J3
 konnektörüne takın (SW2 = SINGLE). Arayüzde **Bağlantı: bq76PL455EVM doğrudan**

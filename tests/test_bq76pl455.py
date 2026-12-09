@@ -85,21 +85,87 @@ def _collect(t, seconds, want_snaps, on_snap=None):
     return snaps, texts
 
 
-def test_bq_direct_faults_and_slow_wake():
+def _emu_write(dev, reg, val, nb, broadcast=False):
+    dev.feed(BQ.write_reg(0, reg, val, nb, broadcast=broadcast))
+
+
+def _emu_read(dev, reg, nb):
+    data, _ = BQ.parse_response(dev.feed(BQ.read_reg(0, reg, nb)))
+    return int.from_bytes(data, "big")
+
+
+def test_emulator_reproduces_old_init_stuck_cmpuv():
+    """Eski (TI SLVA617 örneği) sıra: arıza varken DEVCONFIG 0x19 ile unlatched moda
+    geçilince 9-16 kanallarının CMPUV bitleri takılı kalır, temizleme işe yaramaz."""
+    from bq_emulator import BqDevice
+    from bms_ui.sim_mcu import SimMcu
+    dev = BqDevice(SimMcu(), faults=True)
+    assert _emu_read(dev, BQ.REG_FAULT_SUM, 2) == 0x0980     # açılış: CMPUV + SYS + CHIP
+    assert _emu_read(dev, BQ.REG_FAULT_2UV, 2) == 0xFF00
+    _emu_write(dev, BQ.REG_STATUS, 0x38, 1, True)
+    _emu_write(dev, BQ.REG_FAULT_SUM, 0xFFC0, 2, True)
+    _emu_write(dev, BQ.REG_DEVCONFIG, 0x19, 1, True)
+    _emu_write(dev, BQ.REG_NCHAN, 8, 1)
+    _emu_write(dev, BQ.REG_MASK_DEV, 0x8000, 2)
+    _emu_write(dev, BQ.REG_FAULT_SUM, 0xFFC0, 2)
+    fs = _emu_read(dev, BQ.REG_FAULT_SUM, 2)
+    assert fs & 0x0800 and fs & 0x0080, hex(fs)               # CMPUV ve CHIP kalıyor
+    assert _emu_read(dev, BQ.REG_FAULT_2UV, 2) == 0xFF00
+
+
+def test_comp_threshold_codes():
+    assert BQ.comp_uv_code(2.80) == 0xA8 and abs(BQ.comp_uv_volts(0xA8) - 2.80) < 1e-9
+    assert BQ.comp_ov_code(4.25) == 0xB4 and abs(BQ.comp_ov_volts(0xB4) - 4.25) < 1e-9
+    assert BQ.comp_uv_code(0.0) == 0 and BQ.comp_uv_code(9.0) == 0xFE
+    assert BQ.decode_bits(0x80, BQ.FAULT_SYS_BITS).startswith("SYS_RESET")
+
+
+def _fault_log(**kw):
     from bms_ui.transports.bq_direct import BqDirectTransport
-    dev, port = _serve_emulator(faults=True, deaf_frames=6)
+    dev, port = _serve_emulator(**kw)
     t = BqDirectTransport(f"socket://127.0.0.1:{port}", n_cells=8, n_aux=4, period_ms=100)
     t.open()
     snaps, texts = _collect(t, 4, 4)
-    t.send_command(P.CMD_CLEAR_FAULTS)
-    s2, t2 = _collect(t, 2, 4)
     t.close()
-    log = "\n".join(str(x) for x in texts + t2)
+    return dev, snaps, "\n".join(str(x) for x in texts)
+
+
+def test_bq_direct_clears_power_up_faults_and_slow_wake():
+    dev, snaps, log = _fault_log(faults=True, deaf_frames=6)
     assert "2. uyandırma" in log, log
-    assert "CMPUV" in log and "H9, H10" in log, log
-    assert "CHIP" not in log.split("Yapılandırıldı")[-1], log   # init maskeyi yazınca CHIP gider
-    assert snaps and snaps[-1].status & (1 << 1)                 # CMPUV sürüyor -> nFAULT
+    assert "FAULT_SUM = 0x0000 (arıza yok)" in log, log
+    assert "Doğrulandı: DEVCONFIG=0x10 NCHAN=8" in log and "UV 2.800 V" in log, log
+    assert snaps and not snaps[-1].status & (1 << 1)             # nFAULT yok
+    assert dev.regs[BQ.REG_CSUM] == dev.regs[BQ.REG_CSUM_RSLT]
+
+
+def test_bq_direct_recovers_device_stuck_from_old_init():
+    dev, snaps, log = _fault_log(stuck=True)
+    assert dev.resets >= 1                                        # SOFT_RESET gönderildi
+    assert "FAULT_SUM = 0x0000 (arıza yok)" in log, log
+    assert snaps and not snaps[-1].status & (1 << 1)
+
+
+def test_bq_direct_reports_real_low_cell():
+    """Gerçek düşük gerilimli hücre hâlâ CMPUV olarak raporlanmalı (H3 = 2.5 V)."""
+    from bms_ui.transports.bq_direct import BqDirectTransport
+    from bq_emulator import BqDevice
+    orig = BqDevice._cell_voltages
+    BqDevice._cell_voltages = lambda self: [2.5 if i == 2 else v for i, v in enumerate(orig(self))]
+    try:
+        dev, port = _serve_emulator()
+        t = BqDirectTransport(f"socket://127.0.0.1:{port}", n_cells=8, n_aux=4, period_ms=100)
+        t.open()
+        snaps, texts = _collect(t, 3, 4)
+        t.send_command(P.CMD_CLEAR_FAULTS)
+        s2, t2 = _collect(t, 2, 4)
+        t.close()
+    finally:
+        BqDevice._cell_voltages = orig
+    log = "\n".join(str(x) for x in texts + t2)
+    assert "CMPUV" in log and "kanallar: H3" in log, log
     assert "Arıza temizleme gönderildi" in log
+    assert (snaps + s2)[-1].status & (1 << 1)                    # koşul sürüyor -> arıza kalır
 
 
 def test_bq_direct_transport_with_emulator():

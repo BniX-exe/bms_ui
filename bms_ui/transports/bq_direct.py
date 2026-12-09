@@ -32,7 +32,8 @@ class BqDirectTransport(Transport):
 
     def __init__(self, port: str, baud: int = 250000, n_cells: int = 8, n_aux: int = 4,
                  dev: int = 0, period_ms: int = 250, init_device: bool = True,
-                 ntc=(5.0, 10000.0, 10000.0, 3435.0)) -> None:
+                 ntc=(5.0, 10000.0, 10000.0, 3435.0),
+                 comp_uv_v: float = 2.80, comp_ov_v: float = 4.25) -> None:
         self.port = port
         self.baud = baud
         self.n_cells = n_cells
@@ -41,6 +42,9 @@ class BqDirectTransport(Transport):
         self.period_ms = period_ms
         self.init_device = init_device
         self.ntc = ntc
+        # Donanım karşılaştırıcı eşikleri (ikincil koruma); Ayarlar'daki arıza limitleri
+        self.comp_uv_code = BQ.comp_uv_code(comp_uv_v)
+        self.comp_ov_code = BQ.comp_ov_code(comp_ov_v)
         self.ser = None
         self.q: "queue.Queue[Event]" = queue.Queue()
         self._stop = threading.Event()
@@ -200,14 +204,30 @@ class BqDirectTransport(Transport):
         raise TimeoutError(f"{attempts} denemede yanıt alınamadı. Kontrol: EVM beslemesi, "
                            f"SW2=SINGLE, kablo J3, bağlantı modu. Son hata: {last_err}")
 
+    def _soft_reset(self) -> None:
+        """Cihazı reset durumuna döndür: önceki oturumdan kalan yapılandırma ve
+        (unlatched modda takılı kalmış) arızalar silinir, RAM kayıtları EEPROM'dan
+        yeniden yüklenir. Güç kesilmez, dengeleme kapanır."""
+        self._write_logged(BQ.write_reg(0, BQ.REG_DEV_CNTRL, BQ.DEV_CNTRL_SOFT_RESET, 1, broadcast=True))
+        time.sleep(0.05)                 # yeniden başlatma (UART için 200 µs yeterli, pay bırakıldı)
+        try:
+            self.ser.send_break(0.001)   # UART senkronunu sıfırla
+        except Exception:
+            pass
+        time.sleep(0.02)
+        try:
+            self.ser.reset_input_buffer()
+        except Exception:
+            pass
+
     def _init_once(self) -> None:
         d = self.dev
         if self.init_device:
+            self._soft_reset()
             for fr in (
-                BQ.write_reg(0, BQ.REG_STATUS, 0x38, 1, broadcast=True),     # sistem durumu temizle
-                BQ.write_reg(0, BQ.REG_FAULT_SUM, 0xFFC0, 2, broadcast=True),  # arıza özetini temizle
-                BQ.write_reg(0, BQ.REG_DEVCONFIG, 0x19, 1, broadcast=True),  # TI örneği: otomatik adresleme modu
-                BQ.write_reg(0, BQ.REG_DEV_CNTRL, 0x08, 1, broadcast=True),  # otomatik adreslemeye gir
+                # Kilitli arıza + karşılaştırıcılar açık + otomatik adresleme (bkz. BQ.DEVCONFIG_VALUE)
+                BQ.write_reg(0, BQ.REG_DEVCONFIG, BQ.DEVCONFIG_VALUE, 1, broadcast=True),
+                BQ.write_reg(0, BQ.REG_DEV_CNTRL, BQ.DEV_CNTRL_AUTO_ADDRESS, 1, broadcast=True),
                 BQ.write_reg(0, BQ.REG_ADDR, d, 1, broadcast=True),          # ilk (tek) cihaza adres ver
             ):
                 self._write_logged(fr)
@@ -217,25 +237,59 @@ class BqDirectTransport(Transport):
         self._text(f"bq76PL455 bulundu, adres {addr[0]}")
         if self.init_device:
             for fr in (
+                # Kayıt yazmaları checksum'ı değiştirir: CHIP arızası çıkmasın diye önce maskele
+                BQ.write_reg(d, BQ.REG_MASK_DEV, 0x8000, 2),
+                # NCHAN: kullanılmayan kanalların (9-16) UV/OV arızalarını ve karşılaştırıcılarını kapatır
+                BQ.write_reg(d, BQ.REG_NCHAN, self.n_cells, 1),
                 BQ.write_reg(d, BQ.REG_SMPL_DLY1, 0x00, 1),
                 BQ.write_reg(d, BQ.REG_CELL_SPER, 0xBC, 1),   # 60 µs hücre / 100 µs sıcaklık (SLVA617)
                 BQ.write_reg(d, BQ.REG_OVERSMPL, 0x00, 1),
-                BQ.write_reg(d, BQ.REG_NCHAN, self.n_cells, 1),
                 BQ.write_reg(d, BQ.REG_CHANNELS, BQ.channels_value(self.n_cells, self.n_aux), 4),
                 BQ.write_reg(d, BQ.REG_CBENBL, 0x0000, 2),
-                BQ.write_reg(d, BQ.REG_MASK_DEV, 0x8000, 2),  # TI örneği: kullanıcı checksum arızasını maskele
+                BQ.write_reg(d, BQ.REG_COMP_UV, self.comp_uv_code, 1),
+                BQ.write_reg(d, BQ.REG_COMP_OV, self.comp_ov_code, 1),
             ):
                 self._write_logged(fr)
                 time.sleep(0.005)
             self._clear_faults()
+            self._verify_config()
         self._text(f"Yapılandırıldı: {self.n_cells} hücre, {self.n_aux} AUX, "
                    f"kanal maskesi 0x{BQ.channels_value(self.n_cells, self.n_aux):08X}")
 
+    def _read(self, reg: int, nbytes: int) -> int:
+        return int.from_bytes(self._transact(BQ.read_reg(self.dev, reg, nbytes), expect_len=nbytes), "big")
+
+    def _verify_config(self) -> None:
+        """Yazılan kritik kayıtları geri oku; farklıysa günlüğe yaz."""
+        try:
+            dc, nch = self._read(BQ.REG_DEVCONFIG, 1), self._read(BQ.REG_NCHAN, 1)
+            cuv, cov = self._read(BQ.REG_COMP_UV, 1), self._read(BQ.REG_COMP_OV, 1)
+        except (TimeoutError, ValueError) as e:
+            self._text(f"Yapılandırma geri okunamadı: {e}")
+            return
+        ok = dc == BQ.DEVCONFIG_VALUE and nch == self.n_cells
+        self._text(f"{'Doğrulandı' if ok else 'UYARI: beklenenden farklı'}: DEVCONFIG=0x{dc:02X} "
+                   f"NCHAN={nch}  karşılaştırıcı UV {BQ.comp_uv_volts(cuv):.3f} V / "
+                   f"OV {BQ.comp_ov_volts(cov):.3f} V")
+
+    def _sync_checksum(self) -> None:
+        """CSUM <- CSUM_RSLT (yalnızca RAM kaydı, EEPROM'a yazılmaz). Yapılandırma
+        yazmalarından sonra USER_CKSUM_ERR (CHIP) bu eşleşmeyle kendiliğinden kalkar;
+        maske yalnızca yenisini engeller, var olanı silmez (veri sayfası 7.3.12.6)."""
+        try:
+            rslt = self._read(BQ.REG_CSUM_RSLT, 4)
+        except (TimeoutError, ValueError) as e:
+            self._text(f"CSUM_RSLT okunamadı: {e}")
+            return
+        self._write(BQ.write_reg(self.dev, BQ.REG_CSUM, rslt, 4))
+        time.sleep(0.005)
+
     def _clear_faults(self) -> None:
         d = self.dev
-        self._write(BQ.write_reg(d, BQ.REG_FAULT_SUM, 0xFFC0, 2))
+        self._sync_checksum()
+        self._write(BQ.write_reg(d, BQ.REG_FAULT_SUM, 0xFFC0, 2))   # tüm arıza türlerini (ayrıntılarıyla) sıfırla
         time.sleep(0.005)
-        self._write(BQ.write_reg(d, BQ.REG_STATUS, 0x38, 1))
+        self._write(BQ.write_reg(d, BQ.REG_STATUS, 0x38, 1))        # STACK_FAULT_DET, COMM_CLEAR, COMM_RESET
         time.sleep(0.005)
 
     def _report_faults(self, fs: int) -> None:
@@ -257,6 +311,9 @@ class BqDirectTransport(Transport):
             short = BQ.FAULT_SUM_BITS[bit][0]
             if is_cells:
                 self._text(f"  {short} ayrıntı (0x{reg:02X}) = 0x{v:04X}  kanallar: {BQ.cells_from_mask(v)}")
+            elif reg in (BQ.REG_FAULT_SYS, BQ.REG_FAULT_DEV):
+                names = BQ.FAULT_SYS_BITS if reg == BQ.REG_FAULT_SYS else BQ.FAULT_DEV_BITS
+                self._text(f"  {short} ayrıntı (0x{reg:02X}) = 0x{v:0{nb * 2}X}  {BQ.decode_bits(v, names)}")
             else:
                 self._text(f"  {short} ayrıntı (0x{reg:02X}) = 0x{v:0{nb * 2}X}")
 
@@ -304,7 +361,8 @@ class BqDirectTransport(Transport):
                     self._write(BQ.write_reg(self.dev, BQ.REG_MASK_DEV, 0x8000, 2))
                     time.sleep(0.005)
                     self._clear_faults()
-                    self._text("Arıza temizleme gönderildi (FAULT_SUM <- 0xFFC0, STATUS <- 0x38)")
+                    self._text("Arıza temizleme gönderildi (CSUM <- CSUM_RSLT, FAULT_SUM <- 0xFFC0, "
+                               "STATUS <- 0x38)")
                     self._last_fault_sum = None   # sonucu yeniden raporla
                 fs = int.from_bytes(self._transact(BQ.read_reg(self.dev, BQ.REG_FAULT_SUM, 2), expect_len=2), "big")
                 if fs:

@@ -4,6 +4,7 @@
     python tools/bq_tani.py COM5                        (Windows)
 
 Çıktının tamamını kopyalayıp paylaşın. Dengeleme açmaz, EEPROM'a yazmaz.
+Adım 6 cihaza SOFT_RESET gönderir (güç kesilmez, RAM ayarları sıfırlanır).
 """
 from __future__ import annotations
 
@@ -76,27 +77,69 @@ def main() -> None:
         if txrx(BQ.read_reg(0, BQ.REG_ADDR, 1), label="adres 0 oku"):
             break
 
-    print("[5] Otomatik adresleme (TI SLVA617 sırası) ve adres okuma")
-    for fr in (BQ.write_reg(0, 0x51, 0x38, 1, broadcast=True),
-               BQ.write_reg(0, 0x52, 0xFFC0, 2, broadcast=True),
-               BQ.write_reg(0, BQ.REG_DEVCONFIG, 0x19, 1, broadcast=True),
-               BQ.write_reg(0, BQ.REG_DEV_CNTRL, 0x08, 1, broadcast=True),
+    def rd(reg: int, nb: int, label: str) -> int:
+        d = txrx(BQ.read_reg(0, reg, nb), label=f"{label} (0x{reg:02X}) oku")
+        return int.from_bytes(d, "big") if len(d) == nb else -1
+
+    def faults(title: str) -> None:
+        print(f"    --- {title} ---")
+        fs = rd(BQ.REG_FAULT_SUM, 2, "FAULT_SUM")
+        if fs >= 0:
+            print(f"    FAULT_SUM = 0x{fs:04X}: " + ("; ".join(BQ.decode_fault_sum(fs)) or "arıza yok"))
+        v = rd(BQ.REG_FAULT_2UV, 2, "FAULT_2UV")
+        if v >= 0:
+            print(f"    FAULT_2UV kanallar: {BQ.cells_from_mask(v)}")
+        v = rd(BQ.REG_FAULT_SYS, 1, "FAULT_SYS")
+        if v >= 0:
+            print(f"    FAULT_SYS: {BQ.decode_bits(v, BQ.FAULT_SYS_BITS)}")
+        v = rd(BQ.REG_FAULT_DEV, 2, "FAULT_DEV")
+        if v >= 0:
+            print(f"    FAULT_DEV: {BQ.decode_bits(v, BQ.FAULT_DEV_BITS)}")
+        for reg, nb, name in ((BQ.REG_DEVCONFIG, 1, "DEVCONFIG"), (BQ.REG_NCHAN, 1, "NCHAN"),
+                              (BQ.REG_STATUS, 1, "STATUS"), (BQ.REG_MASK_DEV, 2, "MASK_DEV")):
+            v = rd(reg, nb, name)
+            if v >= 0:
+                print(f"    {name} = 0x{v:0{nb * 2}X}")
+
+    print("[5] Mevcut durum (bir şey değiştirmeden)")
+    faults("önce")
+
+    print("[6] SOFT_RESET + otomatik adresleme (DEVCONFIG = 0x10: kilitli arıza, karşılaştırıcı açık)")
+    ser.write(BQ.write_reg(0, BQ.REG_DEV_CNTRL, BQ.DEV_CNTRL_SOFT_RESET, 1, broadcast=True))
+    time.sleep(0.05)
+    try:
+        ser.send_break(0.001)
+    except Exception:
+        pass
+    time.sleep(0.02)
+    for fr in (BQ.write_reg(0, BQ.REG_DEVCONFIG, BQ.DEVCONFIG_VALUE, 1, broadcast=True),
+               BQ.write_reg(0, BQ.REG_DEV_CNTRL, BQ.DEV_CNTRL_AUTO_ADDRESS, 1, broadcast=True),
                BQ.write_reg(0, BQ.REG_ADDR, 0, 1, broadcast=True)):
         print("      TX", hx(fr))
         ser.write(fr)
         time.sleep(0.01)
     addr = txrx(BQ.read_reg(0, BQ.REG_ADDR, 1), label="adres 0 oku")
-    txrx(BQ.read_reg(0, BQ.REG_STATUS, 1), label="STATUS (0x51) oku")
-    txrx(BQ.read_reg(0, BQ.REG_FAULT_SUM, 2), label="FAULT_SUM (0x52) oku")
     txrx(BQ.read_reg(0, BQ.REG_COMCONFIG, 2), label="COMCONFIG (0x10) oku")
+    faults("reset sonrası, yapılandırmadan önce")
 
-    print("[6] 8 hücre + 4 AUX örnekleme")
-    for fr in (BQ.write_reg(0, BQ.REG_SMPL_DLY1, 0, 1), BQ.write_reg(0, BQ.REG_CELL_SPER, 0xBC, 1),
-               BQ.write_reg(0, BQ.REG_OVERSMPL, 0, 1), BQ.write_reg(0, BQ.REG_NCHAN, 8, 1),
-               BQ.write_reg(0, BQ.REG_CHANNELS, BQ.channels_value(8, 4), 4)):
+    print("[7] 8 hücre + 4 AUX yapılandırma, CSUM eşitleme, arıza temizleme")
+    for fr in (BQ.write_reg(0, BQ.REG_MASK_DEV, 0x8000, 2), BQ.write_reg(0, BQ.REG_NCHAN, 8, 1),
+               BQ.write_reg(0, BQ.REG_SMPL_DLY1, 0, 1), BQ.write_reg(0, BQ.REG_CELL_SPER, 0xBC, 1),
+               BQ.write_reg(0, BQ.REG_OVERSMPL, 0, 1),
+               BQ.write_reg(0, BQ.REG_CHANNELS, BQ.channels_value(8, 4), 4),
+               BQ.write_reg(0, BQ.REG_COMP_UV, BQ.comp_uv_code(2.80), 1),
+               BQ.write_reg(0, BQ.REG_COMP_OV, BQ.comp_ov_code(4.25), 1)):
         print("      TX", hx(fr))
         ser.write(fr)
         time.sleep(0.01)
+    rslt = rd(BQ.REG_CSUM_RSLT, 4, "CSUM_RSLT")
+    if rslt >= 0:
+        ser.write(BQ.write_reg(0, BQ.REG_CSUM, rslt, 4))   # yalnız RAM, EEPROM'a yazılmaz
+        time.sleep(0.01)
+    ser.write(BQ.write_reg(0, BQ.REG_FAULT_SUM, 0xFFC0, 2))
+    time.sleep(0.01)
+    ser.write(BQ.write_reg(0, BQ.REG_STATUS, 0x38, 1))
+    time.sleep(0.01)
     data = txrx(BQ.sample_command(0), label="örnekle ve gönder")
     if len(data) >= 24:
         cells, aux = BQ.decode_samples(data, 8, 4)
@@ -104,6 +147,7 @@ def main() -> None:
         print("    AUX [V]:     ", " ".join(f"{v:.3f}" for v in aux))
     elif data:
         print(f"    Beklenenden farklı uzunlukta veri: {len(data)} bayt")
+    faults("temizleme sonrası")
     if not addr:
         print("\nSONUÇ: Cihaz yanıt vermedi. Kontrol: EVM beslemesi (hücreler/harici), SW2=SINGLE, "
               "kablo J3 yönü (TX/RX), TI GUI kapalı mı, doğru port mu.")
