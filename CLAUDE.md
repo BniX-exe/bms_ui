@@ -59,10 +59,12 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
   yalnızca VIO'yu besler (D19 + Q18, SW2=SINGLE).
 - 2026-12-09 multimetre: **VP1 = 4.972 V, VDIG = 4.966 V** (veri sayfası 5.1-5.5 V). VP
   regülasyonun altında, VP_CLAMP gerçek. VDIG'deki 1 Ω üzerinde ~6 mV düşüm ≈ 6 mA yük,
-  normal. Muhtemel yorum (doğrulanmadı): regülatör NPNB'yi kırpma sınırına kadar sürüyor
-  ama VP 5.3 V'a çıkmıyor. Sıradaki ölçüm: Q17 kollektörü (≈ TOP − I×400 Ω ≈ 28-29 V
-  beklenir) ve NPNB/Q17 tabanı (≈ VP + 0.6-0.7 V beklenir). Kesin neden bulunmadan
-  VP_CLAMP maskelenmemeli.
+  normal.
+- 2026-12-09 Q17 (ZXTN4004K, DPAK) ölçümü: kollektör/tab **31.48 V** (= paket, 400 Ω'da düşüm
+  yok → akım yok), emitör 4.97 V (= VP1), taban/NPNB **~0 V** (oynuyor). Yani kart üstü VP
+  regülatörü ÇALIŞMIYOR, bq NPNB'yi sürmüyor; VP 4.97 V başka kaynaktan geliyor. En olası
+  (doğrulanmadı): FTDI kablosunun USB 5 V'u J3-3 → D19 → Q18 → VIO → (SW2 DIFF yolu
+  VIO-REG/R62) → VP. Sıradaki kontrol: VIO TP gerilimi ve SW2 konumu (kullanıcıya soruldu).
 - 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
   VP1'e çekili. Bu ölçümde AUX (4.970 V) multimetredeki VP1 ile (4.972 V) örtüştü, ama
   VP 5 V'un üstündeyken AUX bunu gösteremez; VP için tek başına delil sayma.
