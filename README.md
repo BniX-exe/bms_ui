@@ -133,8 +133,9 @@ FAULT_SYS **VP_CLAMP** (FAULT_SUM 0x0100): VP regülatörünün transistör taba
 kırpılıyor. Temizlendiği anda yeniden set olduğu için süren bir donanım koşuludur;
 yazılımla maskelenmez, olay günlüğü açıklamasıyla yazar. Kablolama doğrulandı
 (`tools/bq_tani.py` adım 8: kullanılmayan H9-H16 girişleri üst hücreye kısa devre, TOP
-paketin + ucunda). Nedeni için EVM'de TP VP1 (5.1-5.5 V olmalı), VDIG ve NPNB
-multimetreyle ölçülmeli.
+paketin + ucunda). Multimetre: **TP VP1 = 4.972 V, VDIG = 4.966 V**; VP, veri sayfasındaki
+5.1-5.5 V aralığının altında, yani VP_CLAMP gerçek bir besleme durumunu bildiriyor.
+Sıradaki ölçüm: Q17 kollektörü ve tabanı (NPNB).
 
 Açık/kısa devre sıcaklık girişleri gerilimleriyle birlikte
 günlüğe yazılır (AUX girişleri EVM'de 10 kΩ ile ~5.3 V'a çekili, NTC yokken ~4.97 V

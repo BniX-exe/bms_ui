@@ -56,11 +56,16 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
   set oluyor: süren bir donanım koşulu, yazılımla maskelenmemeli. Nedeni bilinmiyor:
   kablolama doğru (bq_tani adım 8: H9-H16 3-8 mV yani üst hücreye kısa devre; VMODULE
   31.2 V = 8 hücre toplamı). EVM: kollektör direnci 400 Ω (R52+R54), J3-3 (FTDI 5 V)
-  yalnızca VIO'yu besler (D19 + Q18, SW2=SINGLE). Sıradaki adım: TP VP1 / VDIG / NPNB
-  multimetreyle ölçülmeli (kullanıcıya soruldu).
+  yalnızca VIO'yu besler (D19 + Q18, SW2=SINGLE).
+- 2026-12-09 multimetre: **VP1 = 4.972 V, VDIG = 4.966 V** (veri sayfası 5.1-5.5 V). VP
+  regülasyonun altında, VP_CLAMP gerçek. VDIG'deki 1 Ω üzerinde ~6 mV düşüm ≈ 6 mA yük,
+  normal. Muhtemel yorum (doğrulanmadı): regülatör NPNB'yi kırpma sınırına kadar sürüyor
+  ama VP 5.3 V'a çıkmıyor. Sıradaki ölçüm: Q17 kollektörü (≈ TOP − I×400 Ω ≈ 28-29 V
+  beklenir) ve NPNB/Q17 tabanı (≈ VP + 0.6-0.7 V beklenir). Kesin neden bulunmadan
+  VP_CLAMP maskelenmemeli.
 - 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
-  VP1'e çekili, ama 5 V ADC aralığının tepesinde olduğundan VP'yi tahmin etmek için
-  KULLANILAMAZ (önceki "VP ≈ 4.97 V" çıkarımı yanlıştı).
+  VP1'e çekili. Bu ölçümde AUX (4.970 V) multimetredeki VP1 ile (4.972 V) örtüştü, ama
+  VP 5 V'un üstündeyken AUX bunu gösteremez; VP için tek başına delil sayma.
 - Aynı gün ölçülen hücreler: 3.924 3.925 3.925 4.019 3.922 3.926 3.837 4.006 V
   (paket 31.49 V, ΔV ≈ 182 mV: dengesizlik uyarısı beklenir).
 
