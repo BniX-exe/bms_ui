@@ -1,0 +1,6 @@
+PySide6-Essentials>=6.6   # yalnızca gereken Qt modülleri (tam PySide6 ~10 kat büyük)
+pyqtgraph>=0.13.7
+numpy>=1.24
+pyserial>=3.5
+python-can>=4.3
+colorama>=0.4   # bazı pyqtgraph sürümleri ister
