@@ -27,6 +27,26 @@ def list_serial_ports() -> List[str]:
     return ports
 
 
+FTDI_VID = 0x0403
+
+
+def ftdi_ports() -> List[str]:
+    """FTDI USB-seri kabloların portları (VID 0x0403). Windows'ta port adı COMx
+    olduğu için ada bakmak yetmez; macOS'ta /dev/cu.* tercih edilir."""
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        return []
+    out = []
+    for p in list_ports.comports():
+        name = p.device.lower()
+        if p.vid == FTDI_VID or "usbserial" in name or "ftdi" in name:
+            if p.device.startswith("/dev/tty."):
+                continue
+            out.append(p.device)
+    return sorted(out)
+
+
 class SerialTransport(Transport):
     name = "TMS570 seri port"
 

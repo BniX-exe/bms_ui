@@ -31,7 +31,7 @@ from ..model import Snapshot
 from ..sim_mcu import PROFILES, SimMcu
 from ..soh import SohEstimator
 from ..transports import (BqDirectTransport, CanTransport, SerialTransport, SimulatorTransport, Transport,
-                          TransportError, list_serial_ports)
+                          TransportError, ftdi_ports, list_serial_ports)
 from .settings_dialog import SettingsDialog
 from .widgets import (C_BAL, C_FAULT, C_MUTED, C_OK, C_TEXT, C_WARN, LEVEL_COLORS, STYLE,
                       Card, CellBarsWidget, Led, SocGauge, TempTile, ValueTile)
@@ -637,7 +637,7 @@ class MainWindow(QMainWindow):
             cmb.addItems(ports)
             if cmb is getattr(self, "cmb_bq_port", None) and (not cur or cur not in ports):
                 # FTDI kablosunu otomatik seç
-                ftdi = [p for p in ports if any(k in p.lower() for k in ("usbserial", "ftdi"))]
+                ftdi = [p for p in ftdi_ports() if p in ports]
                 if ftdi:
                     cur = ftdi[0]
             if cur:
