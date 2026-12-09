@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+TÜBİTAK projesi için BMS izleme arayüzü. Python 3 + PySide6 (Qt) + pyqtgraph.
+Arayüz metinleri, günlük mesajları, yorumlar ve belgeler **Türkçe**; yeni metinleri de
+Türkçe yaz.
+
+## Kurallar
+
+- **Her değişiklikten sonra testleri çalıştır, geçiyorsa git commit at.**
+- **Commit mesajlarına Claude imzası / `Co-Authored-By` satırı EKLEME.** (Kullanıcının
+  açık isteği; sistem varsayılanından önceliklidir.)
+- Gerçek donanımda dengeleme kapalı başlar; bu güvenlik davranışını değiştirme.
+- bq76PL455'e EEPROM yazma komutu gönderme.
+- Varsayım olan değerleri (hücre limitleri, NTC bölücüsü, kapasite) "doğrulanmış" gibi
+  sunma; README'deki "Varsayımlar" bölümünü güncel tut.
+
+## Komutlar
+
+```bash
+uv venv --python 3.12 .venv                   # ilk kurulum (uv: ~/.local/bin/uv)
+uv pip install --python .venv/bin/python -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m pytest -q tests           # testler (~10 s, gcc varsa firmware uyumu da)
+.venv/bin/python -m bms_ui                    # arayüz
+.venv/bin/python -m bms_ui --sim --speed 60   # simülatörle
+.venv/bin/python tools/bq_emulator.py --tcp 7001 [--ariza] [--uykulu 6]   # sahte EVM
+.venv/bin/python tools/bq_tani.py /dev/cu.usbserial-XXXX                  # gerçek EVM tanı
+.venv/bin/python packaging/build.py           # PyInstaller paketi -> dist/
+```
+
+Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor.
+
+## Donanım
+
+- 8 seri 18650 NMC hücre (model bilinmiyor). Varsayılan limitler: 4.20 V uyarı / 4.25 V
+  arıza, 3.00 V uyarı / 2.80 V arıza, 2.5 Ah, 30 mΩ. Ayarlar penceresinden değişir,
+  `~/.bms_ui/config.json` dosyasına kaydedilir.
+- **bq76PL455EVM** (16 kanallı, 9-16 kullanılmıyor), PC'ye FTDI TTL-232R-5V kablo ile
+  J3'ten bağlı, 250000 baud, SW2 = SINGLE. Arayüzde "bq76PL455EVM doğrudan" modu.
+  macOS'ta port `/dev/cu.usbserial-…` (tty değil). Haberleşme çalışıyor.
+  Kablo: TXD→J3-4, RXD←J3-5, RTS#→J3-6 (WAKE), CTS#←J3-2 (nFAULT).
+- Sonra eklenecek: LAUNCHXL-TMS57004 (TMS570LS0432, big-endian) ve şönt akım kartı
+  (50 µΩ, INA296 + LTC2484). `firmware/` altındaki C kodu taslak; PC ile N2HET UART
+  üzerinden `docs/PROTOKOL.md` çerçeveleriyle konuşacak.
+
+### Bilinen durumlar
+
+- Açılışta FAULT_SUM = 0x0980 (CMPUV, SYS, CHIP). Ayrıntı ve çözüm için
+  `docs/ARIZALAR.md` (varsa) ve olay günlüğüne bak.
+- 4 AUX sıcaklık girişi ~4.97 V okuyor: NTC bağlı değil (açık devre → NaN).
+
+## Yapı
+
+```
+bms_ui/
+  __main__.py        giriş: python -m bms_ui [--sim] [--speed N]
+  config.py          AppConfig (cell/limits/conn), kimya ön ayarları, OCV tabloları
+  model.py           Snapshot ve MCU status bitleri (STATUS_BITS)
+  protocol.py        TMS570<->PC UART çerçevesi (CRC-16/CCITT), CAN eşlemesi, komutlar
+  bq76pl455.py       bq76PL455 komut/yanıt çerçeveleri (CRC-16/IBM), kayıtlar, FAULT_SUM çözümü, NTC
+  alarms.py          limit kontrolü, histerezisli alarm yöneticisi
+  estimation.py      SoC (Coulomb + OCV)
+  soh.py             SoH (kapasite + iç direnç), ~/.bms_ui/soh.json
+  sim_mcu.py         batarya + MCU simülatörü
+  logger.py          CSV kaydı (~/BMS_Kayitlar)
+  transports/        base (Transport, olay kuyruğu), simulator, serial (TMS570), can,
+                     bq_direct (PC'nin bq76PL455'i doğrudan sürdüğü mod, ayrı iş parçacığı)
+  ui/                main_window (tüm sekmeler, bağlantı, olay günlüğü), widgets, settings_dialog
+firmware/            TMS570 için bms_link.c/.h + örnek entegrasyon (taslak)
+tools/               bq_emulator, mcu_emulator, bq_tani (donanım tanı), make_screenshots
+tests/               pytest; test_bq76pl455 (TI SLVA617 örnek çerçeveleri), test_core,
+                     test_firmware_compat (gcc ile C kodunu derleyip Python'la karşılaştırır)
+packaging/           PyInstaller paketleme (build.py, bms_ui.spec, simge)
+.github/workflows/   macOS + Windows derleme, v* etiketinde GitHub Release
+```
+
+Transport'lar `poll()` ile `("snapshot"|"text"|"ack", ...)` olayları döndürür; hata
+`TransportError` olarak yükselir. `bq_direct` arka plan iş parçacığında çalışır, Qt
+nesnelerine dokunmaz.
+
+## Paketleme ve sürüm
+
+- PyInstaller ile Python gömülü paket: macOS'ta `BMS Arayuzu.app` (zip), Windows'ta
+  tek klasör `.exe` (zip). Sürüm numarası `bms_ui/__init__.py` içindeki `__version__`.
+- Windows .exe Mac'te derlenemez; `.github/workflows/build.yml` macOS ve Windows'ta
+  derler. `v*` etiketi (ör. `v0.5.0`) gönderilince iki dosya GitHub Releases'a yüklenir.
+  Etiketi göndermeden önce `__version__`'ı güncelle.
+- macOS paketi imzasız (ad-hoc): ilk açılışta "Yine de Aç" gerekir.
