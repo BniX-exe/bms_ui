@@ -51,34 +51,13 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
   (`--ariza`, `--takili`); gerçek EVM'de doğrulaması `tools/bq_tani.py` ile yapılır.
 - Veri sayfası: bq76PL455A-Q1 SLUSC51C (tam sürüm; SLUSBW1 kısa sürümde kayıt haritası yok).
 - 2026-12-09 gerçek EVM'de doğrulandı: yeni başlatmayla CMPUV, CHIP ve COMM temizleniyor,
-  DEVCONFIG=0x10 / NCHAN=8 geri okunuyor, haberleşme hatasız. **Kalan tek arıza
-  FAULT_SYS = 0x01 VP_CLAMP** (FAULT_SUM 0x0100, nFAULT aktif). Temizlendiği anda yeniden
-  set oluyor: süren bir donanım koşulu, yazılımla maskelenmemeli. Nedeni bilinmiyor:
-  kablolama doğru (bq_tani adım 8: H9-H16 3-8 mV yani üst hücreye kısa devre; VMODULE
-  31.2 V = 8 hücre toplamı). EVM: kollektör direnci 400 Ω (R52+R54), J3-3 (FTDI 5 V)
-  yalnızca VIO'yu besler (D19 + Q18, SW2=SINGLE).
-- 2026-12-09 multimetre: **VP1 = 4.972 V, VDIG = 4.966 V** (veri sayfası 5.1-5.5 V). VP
-  regülasyonun altında, VP_CLAMP gerçek. VDIG'deki 1 Ω üzerinde ~6 mV düşüm ≈ 6 mA yük,
-  normal.
-- 2026-12-09 Q17 (ZXTN4004K, DPAK) ölçümü: kollektör/tab **31.48 V** (= paket, 400 Ω'da düşüm
-  yok → akım yok), emitör 4.97 V (= VP1), taban/NPNB **~0 V** (oynuyor). Yani kart üstü VP
-  regülatörü ÇALIŞMIYOR, bq NPNB'yi sürmüyor; VP 4.97 V başka kaynaktan geliyor. En olası
-  (doğrulanmadı): FTDI kablosunun USB 5 V'u J3-3 → D19 → Q18 → VIO → (SW2 DIFF yolu
-  VIO-REG/R62) → VP.
-- VIO TP = 4.869 V (USB ~5.1 V − D19 Schottky), VP1'den ~0.1 V düşük → VIO yolu VP'yi
-  beslemiyor; o şüphe çürüdü. Q17 ölçümlerinde temas sorunu olabilir (taban okuması
-  "sürekli değişiyordu"): VDIG + D22 LED ~8 mA çekiyor ve emitör düğümünü besleyebilecek tek
-  eleman Q17. Gerekirse R54 uçları arası gerilim ölçülmeli (~8 mA × 200 Ω ≈ 1.6 V beklenir).
-- **SW2 bu kartta CTS 204-212, iki ayrı sürgülü DIP** (şemadaki tek kollu 204-221ST değil).
-  "ON ↑" = DIFF tarafı. Bulunan konum: sürgü 1 ON (DIFF), sürgü 2 OFF (SINGLE): karışık,
-  kılavuzda tanımsız. PC'ye doğrudan bağlıyken ikisi de SINGLE (OFF) olmalı (SLUUBA7 6.5).
-- Sürgü 1 OFF yapılınca (ikisi de SINGLE, TI'nin önerdiği konum): **D22 (VP LED) söndü, bq hiç
-  yanıt vermiyor** (WAKE darbesi dahil, RX boş, CTS/nFAULT aktif). Yani kart VP'yi kendi
-  regülatörüyle kuramıyor; önceki çalışma karışık SW2 konumunda VP'nin başka yoldan (büyük
-  olasılıkla USB tarafından) beslenmesiyle oluyordu. Tutarlı açıklama (DOĞRULANMADI): NPNB →
-  R57 (0 Ω) → Q17 tabanı yolu kopuk (R57/lehim/iz) ya da Q17 arızalı: taban boşta (~0 V,
-  oynayan okuma), kollektör akımı yok, bq yüksüz NPNB'yi kırpıyor → VP_CLAMP. Kontrol: kart
-  enerjisizken (J1 ve USB çıkarılmış) NPNB pini - R57 - Q17 taban bacağı süreklilik ölçümü.
+  DEVCONFIG=0x10 / NCHAN=8 geri okunuyor, haberleşme hatasız. Kalan tek arıza **FAULT_SYS
+  VP_CLAMP** (FAULT_SUM 0x0100, nFAULT aktif): kartın VP besleme tarafıyla ilgili bir donanım
+  durumu (VP1 = 4.97 V, normal 5.1-5.5 V), yazılımla temizlenmez, maskelenmiyor.
+- Kart çalışır durumda: SW2 (CTS 204-212, iki sürgü) **sürgü 1 ON, sürgü 2 OFF**. İkisi de
+  SINGLE (OFF) yapılınca kart uyanmıyor; bu konumu değiştirmeyin.
+- **Kullanıcı donanım arıza incelemesi (multimetre ölçümleri vb.) istemiyor; odak uygulama.**
+  Donanım tarafını yalnızca sorulursa ele al, yazılımla çözülemeyen durumu belirtip geç.
 - 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
   VP1'e çekili. Bu ölçümde AUX (4.970 V) multimetredeki VP1 ile (4.972 V) örtüştü, ama
   VP 5 V'un üstündeyken AUX bunu gösteremez; VP için tek başına delil sayma.
