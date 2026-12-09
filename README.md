@@ -29,29 +29,42 @@ kayıt şimdiden denenebilir. Firmware hazır olunca aynı arayüz seri port vey
 
 ## Kurulum ve çalıştırma
 
-### Mac: tek tıkla açılan uygulama (önerilen)
+### Hazır uygulama (önerilen, Python gerekmez)
 
-1. `BMS_Arayuzu_Mac_v0.4.0.zip` dosyasına çift tıklayın. `BMS Arayuzu.app` çıkar.
-   Bunu **Uygulamalar** klasörüne (veya Masaüstüne) sürükleyin.
-2. Uygulamaya çift tıklayın. macOS "Apple doğrulayamadı" derse **Bitti**'ye basın,
-   sonra **Sistem Ayarları > Gizlilik ve Güvenlik** sayfasının altındaki
-   **Yine de Aç** düğmesine basın (yalnızca ilk seferde).
-3. İlk açılışta "gerekli bileşenler kuruluyor" penceresi çıkar: uygulama Mac'teki
-   Python 3 ile kendine özel bir ortam kurar ve kütüphaneleri indirir
-   (internet gerekir, 1-3 dk). Sonraki açılışlar birkaç saniyede başlar.
-   Terminal gerekmez.
+Uygulama Python ve tüm kütüphaneler içine gömülü olarak paketlenir. Kurulum,
+internet ya da terminal gerekmez. Dosyalar GitHub **Releases** sayfasındadır.
+
+**macOS (Apple Silicon):**
+1. `BMS_Arayuzu_Mac_vX.Y.Z.zip` dosyasına çift tıklayın, çıkan `BMS Arayuzu.app`'i
+   **Uygulamalar** klasörüne sürükleyin.
+2. Çift tıklayın. macOS "Apple doğrulayamadı" derse **Bitti**'ye basın, sonra
+   **Sistem Ayarları > Gizlilik ve Güvenlik** sayfasının altındaki **Yine de Aç**
+   düğmesine basın (yalnızca ilk seferde; paket Apple geliştirici imzası taşımıyor).
+
+**Windows 10/11 (64 bit):**
+1. `BMS_Arayuzu_Windows_vX.Y.Z.exe` dosyasını indirip çift tıklayın.
+2. SmartScreen "Windows bilgisayarınızı korudu" derse **Ek bilgi > Yine de çalıştır**.
+   Tek dosyadır; açılışta kendini geçici klasöre açtığı için ilk açılış birkaç saniye sürer.
+3. FTDI kablosu için sürücü gerekirse Windows Update kurar (ya da ftdichip.com VCP sürücüsü).
 
 Uygulama **bq76PL455EVM doğrudan** modunda açılır ve FTDI kablonun portunu
-(`/dev/cu.usbserial-...`) kendisi seçer: kabloyu takıp **Bağlan**'a basmanız yeterli.
-Mac'te Python yoksa uygulama bunu söyler ve python.org indirme sayfasını açar.
-Kurulum/çalışma günlükleri: `~/Library/Application Support/BMS Arayuzu/`.
-Paket `packaging/mac/build_app.py` ile yeniden üretilir.
+(macOS'ta `/dev/cu.usbserial-...`, Windows'ta FTDI olan `COMx`) kendisi seçer:
+kabloyu takıp **Bağlan**'a basmanız yeterli.
+
+**Paketi yeniden üretmek:** `python packaging/build.py` (PyInstaller; macOS paketi
+yalnızca macOS'ta, Windows paketi yalnızca Windows'ta derlenir). Her `v*` sürüm
+etiketinde GitHub Actions iki paketi de derleyip Releases'a yükler
+(`.github/workflows/build.yml`):
+
+```bash
+git tag v0.5.0 && git push origin v0.5.0
+```
 
 ### Diğer yollar
 
 Python 3.9 veya daha yeni bir sürüm gerekir.
 
-**Windows:** `calistir_windows.bat` dosyasına çift tıklayın. İlk çalıştırmada
+**Windows (kaynaktan):** `calistir_windows.bat` dosyasına çift tıklayın. İlk çalıştırmada
 gerekli paketleri kendisi kurar (internet gerekir, birkaç dakika sürer).
 
 **Linux / macOS:**
@@ -183,6 +196,8 @@ BMS_UI/
 ├── firmware/               TMS570 için C kodu (protokol + örnek entegrasyon)
 ├── docs/PROTOKOL.md        haberleşme protokolü
 ├── tools/                  MCU ve bq76PL455 emülatörleri, ekran görüntüsü aracı
+├── packaging/              PyInstaller paketleme (build.py, bms_ui.spec, simge)
+├── .github/workflows/      macOS + Windows otomatik derleme ve sürüm yükleme
 ├── tests/                  birim testleri (python -m pytest tests)
 └── screenshots/            simülatörle alınmış ekran görüntüleri
 ```

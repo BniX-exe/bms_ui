@@ -1,4 +1,7 @@
-"""Uygulama simgesi (icon.png 1024 px + icon.icns) üretir. Pillow gerekir."""
+"""Uygulama simgesi (icon.png 1024 px, icon.icns, icon.ico) üretir. Pillow gerekir.
+
+    python packaging/make_icon.py <çıktı klasörü>
+"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -24,4 +27,5 @@ d.line(pts, fill=(52, 152, 219, 255), width=26, joint="curve")
 out.mkdir(parents=True, exist_ok=True)
 img.save(out / "icon.png")
 img.save(out / "icon.icns", sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
+img.save(out / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 print("ok", out)
