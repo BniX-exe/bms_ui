@@ -127,6 +127,14 @@ def test_vp_clamp_hint():
     assert len(BQ.fault_sys_hints(0x01, 5.0)) == 1  # tavanda: VP tahmini yapılamaz
 
 
+def test_check_unused_inputs():
+    good = [3.9] * 8 + [0.006] * 8
+    r = BQ.check_unused_inputs(good, 8, 31.2)
+    assert "doğru" in r[0] and "bağlı" in r[1]
+    r = BQ.check_unused_inputs([3.9] * 8 + [1.2] + [0.0] * 7, 8, 12.0)
+    assert "boşta" in r[0] and "kontrol" in r[1]
+
+
 def _fault_log(**kw):
     from bms_ui.transports.bq_direct import BqDirectTransport
     dev, port = _serve_emulator(**kw)

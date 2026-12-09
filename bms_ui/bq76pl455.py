@@ -41,6 +41,7 @@ REG_NCHAN = 0x0D
 REG_DEVCONFIG = 0x0E
 REG_COMCONFIG = 0x10    # 2 bayt
 REG_CBCONFIG = 0x13
+REG_TSTCONFIG = 0x1E     # 2 bayt; bit0 MODULE_MON_EN (VMODULE = TOP-GND ölçümü)
 REG_CBENBL = 0x14       # 2 bayt, bit0 = hücre 1 (EQ1)
 REG_SMPL_DLY1 = 0x3D
 REG_CELL_SPER = 0x3E
@@ -200,6 +201,27 @@ def cells_from_mask(mask: int) -> str:
     return ", ".join(f"H{i + 1}" for i in range(16) if mask & (1 << i)) or "-"
 
 ADC_FULL_SCALE_V = 5.0  # 2 x VREF(2.5 V) / 65535 LSB
+CHANNELS_MODULE = 0x02  # CHANNELS bit1: VMODULE (en son raporlanır), V = ADC x 25
+VMODULE_SCALE = 25.0
+
+
+def check_unused_inputs(cells16: List[float], n_cells: int, vmodule: float) -> List[str]:
+    """16 kanal + VMODULE ölçümünden kablolama yorumu (tanı aracı için)."""
+    out = []
+    unused = cells16[n_cells:]
+    if unused:
+        vmax = max(abs(v) for v in unused)
+        if vmax < 0.05:
+            out.append(f"Kullanılmayan H{n_cells + 1}-H16 ≤ {vmax * 1000:.0f} mV: üst hücreye kısa devre (doğru).")
+        else:
+            out.append(f"Kullanılmayan girişlerde gerilim var (en çok {vmax:.3f} V): boşta ya da başka "
+                       f"bir yere bağlı olabilir; H{n_cells + 1}-H16 hücre {n_cells}'in + ucuna kısa devre edilmeli.")
+    s = sum(cells16[:n_cells])
+    if abs(vmodule - s) <= 0.8:
+        out.append(f"VMODULE (TOP) {vmodule:.2f} V ≈ hücre toplamı {s:.2f} V: TOP paketin + ucuna bağlı.")
+    else:
+        out.append(f"VMODULE (TOP) {vmodule:.2f} V, hücre toplamı {s:.2f} V: TOP bağlantısını kontrol edin.")
+    return out
 
 
 def crc16_ibm(data: bytes) -> int:

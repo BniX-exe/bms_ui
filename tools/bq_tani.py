@@ -148,6 +148,26 @@ def main() -> None:
     elif data:
         print(f"    Beklenenden farklı uzunlukta veri: {len(data)} bayt")
     faults("temizleme sonrası")
+
+    print("[8] Kablolama: 16 hücre girişi + VMODULE (TOP) ölçümü (geçici, sonra SOFT_RESET)")
+    for fr in (BQ.write_reg(0, BQ.REG_NCHAN, 16, 1), BQ.write_reg(0, BQ.REG_TSTCONFIG, 0x0001, 2),
+               BQ.write_reg(0, BQ.REG_CHANNELS, 0xFFFF0000 | BQ.CHANNELS_MODULE, 4)):
+        ser.write(fr)
+        time.sleep(0.01)
+    data = txrx(BQ.sample_command(0), label="16 hücre + VMODULE örnekle")
+    if len(data) >= 34:
+        vals = [int.from_bytes(data[2 * i: 2 * i + 2], "big") * BQ.ADC_FULL_SCALE_V / 65535 for i in range(17)]
+        cells16 = list(reversed(vals[:16]))
+        vmod = vals[16] * BQ.VMODULE_SCALE
+        print("    H1-H16 [V]:", " ".join(f"{v:.3f}" for v in cells16))
+        print(f"    VMODULE = {vmod:.2f} V")
+        for line in BQ.check_unused_inputs(cells16, 8, vmod):
+            print("    " + line)
+    ser.write(BQ.write_reg(0, BQ.REG_TSTCONFIG, 0x0000, 2))
+    time.sleep(0.01)
+    ser.write(BQ.write_reg(0, BQ.REG_DEV_CNTRL, BQ.DEV_CNTRL_SOFT_RESET, 1, broadcast=True))
+    time.sleep(0.05)
+    print("    Cihaz SOFT_RESET ile varsayılana döndürüldü (arayüz bağlanınca yeniden yapılandırır).")
     if not addr:
         print("\nSONUÇ: Cihaz yanıt vermedi. Kontrol: EVM beslemesi (hücreler/harici), SW2=SINGLE, "
               "kablo J3 yönü (TX/RX), TI GUI kapalı mı, doğru port mu.")
