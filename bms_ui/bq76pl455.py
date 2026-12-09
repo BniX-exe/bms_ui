@@ -131,6 +131,29 @@ FAULT_DEV_BITS = {
 }
 
 
+# Temizlemeden sonra kalan FAULT_SYS bitleri için kullanıcıya açıklama
+FAULT_SYS_HINTS = {
+    0: ("VP_CLAMP süreklidir: VP regülatörü 5.3 V'u tutamıyor ve NPN transistör tabanını "
+        "sonuna kadar sürüyor (veri sayfası 7.6.3.37). Yazılımla temizlenmez. Kontrol: EVM "
+        "beslemesi TOP/BAT16 (J1) paketin + ucuna bağlı mı, kullanılmayan BAT9-16 girişleri "
+        "hücre 8'in + ucuna kısa devre mi (SLUUBA7). Bu arıza varken karşılaştırıcılar "
+        "güvenilir olmayabilir (7.3.12.4.1)."),
+    1: "VP_FAULT: VP beslemesi analog kısımda arızalı görülüyor.",
+    2: "VM_FAULT: VM (negatif yardımcı besleme) arızası.",
+    3: "VDIG_FAULT: VDIG beslemesi arızası.",
+}
+
+
+def fault_sys_hints(value: int, aux_open_v: Optional[float] = None) -> List[str]:
+    """Kalıcı FAULT_SYS bitleri için açıklamalar. aux_open_v: NTC'siz (VP'ye çekili) AUX
+    girişlerinin ortalaması; bu girişler VP'yi yaklaşık olarak gösterir (ADC tavanı 5.0 V)."""
+    out = [FAULT_SYS_HINTS[b] for b in sorted(FAULT_SYS_HINTS) if value & (1 << b)]
+    if value & 0x01 and aux_open_v is not None and aux_open_v < 4.995:
+        out.append(f"Boştaki AUX girişleri {aux_open_v:.2f} V okuyor; VP 5.1-5.5 V olsaydı ADC tavanında "
+                   f"(5.00 V) olurdu, yani VP ≈ {aux_open_v:.2f} V (tahmin).")
+    return out
+
+
 def decode_bits(value: int, names: dict) -> str:
     out = [names.get(b, f"bit{b}") for b in sorted(names, reverse=True) if value & (1 << b)]
     rest = value & ~sum(1 << b for b in names)

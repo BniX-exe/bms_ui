@@ -126,7 +126,16 @@ yalnızca yenisini engeller. Bağlanırken artık:
 gerçek bir koşuldur (ör. bir hücre karşılaştırıcı eşiğinin altında). TI EVM kılavuzu
 (SLUUBA7) kullanılmayan hücre girişlerinin (9-16) kablo demetinde en üst hücre
 bağlantısına (hücre 8'in + ucu) kısa devre edilmesini ister; bu yapılmamışsa
-yapılması önerilir. Açık/kısa devre sıcaklık girişleri gerilimleriyle birlikte
+yapılması önerilir.
+
+**Gerçek EVM'de sonuç (v0.5):** CMPUV, CHIP ve COMM temizleniyor. Kalan tek arıza
+FAULT_SYS **VP_CLAMP** (FAULT_SUM 0x0100): VP regülatörü 5.3 V'u tutamıyor. Boştaki AUX
+girişleri (VP'ye çekili) 4.97 V okuyor, bu da VP'nin 5.1 V alt sınırının altında olduğunu
+gösteriyor. Bu bir besleme/kablo durumudur, yazılımla temizlenmez ve maskelenmez; olay
+günlüğü bunu açıklamasıyla birlikte yazar. EVM'in TOP/BAT16 ucunun ve kullanılmayan
+BAT9-16 girişlerinin bağlantısını kontrol edin.
+
+Açık/kısa devre sıcaklık girişleri gerilimleriyle birlikte
 günlüğe yazılır (AUX girişleri EVM'de 10 kΩ ile ~5.3 V'a çekili, NTC yokken ~4.97 V
 okunur). Emülatörde: `python tools/bq_emulator.py --ariza --uykulu 6` (açılış
 durumu) veya `--takili` (eski başlatmayla takılı kalmış cihaz).

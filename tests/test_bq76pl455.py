@@ -120,6 +120,13 @@ def test_comp_threshold_codes():
     assert BQ.decode_bits(0x80, BQ.FAULT_SYS_BITS).startswith("SYS_RESET")
 
 
+def test_vp_clamp_hint():
+    h = BQ.fault_sys_hints(0x01, 4.97)
+    assert len(h) == 2 and "VP_CLAMP" in h[0] and "VP ≈ 4.97 V" in h[1]
+    assert BQ.fault_sys_hints(0x80) == []           # SYS_RESET açıklama gerektirmez
+    assert len(BQ.fault_sys_hints(0x01, 5.0)) == 1  # tavanda: VP tahmini yapılamaz
+
+
 def _fault_log(**kw):
     from bms_ui.transports.bq_direct import BqDirectTransport
     dev, port = _serve_emulator(**kw)

@@ -50,7 +50,16 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
   `bms_ui/bq76pl455.py` içindeki DEVCONFIG_VALUE yorumu. Emülatör bu modeli taklit eder
   (`--ariza`, `--takili`); gerçek EVM'de doğrulaması `tools/bq_tani.py` ile yapılır.
 - Veri sayfası: bq76PL455A-Q1 SLUSC51C (tam sürüm; SLUSBW1 kısa sürümde kayıt haritası yok).
-- 4 AUX sıcaklık girişi ~4.97 V okuyor: NTC bağlı değil (açık devre → NaN).
+- 2026-12-09 gerçek EVM'de doğrulandı: yeni başlatmayla CMPUV, CHIP ve COMM temizleniyor,
+  DEVCONFIG=0x10 / NCHAN=8 geri okunuyor, haberleşme hatasız. **Kalan tek arıza
+  FAULT_SYS = 0x01 VP_CLAMP** (FAULT_SUM 0x0100, nFAULT aktif). Temizlendiği anda yeniden
+  set oluyor: süren bir donanım/besleme koşulu, yazılımla maskelenmemeli. Muhtemel neden:
+  EVM TOP/BAT16 beslemesi ya da kullanılmayan BAT9-16 girişleri hücre 8'in + ucuna bağlı
+  değil (doğrulanmadı, kullanıcıya soruldu).
+- 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de VP'ye
+  çekili olduğundan bu değer VP ≈ 4.97 V demek (normal 5.1-5.5 V), VP_CLAMP ile tutarlı.
+- Aynı gün ölçülen hücreler: 3.924 3.925 3.925 4.019 3.922 3.926 3.837 4.006 V
+  (paket 31.49 V, ΔV ≈ 182 mV: dengesizlik uyarısı beklenir).
 
 ## Yapı
 
