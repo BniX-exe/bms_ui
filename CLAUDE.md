@@ -64,7 +64,15 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
   yok → akım yok), emitör 4.97 V (= VP1), taban/NPNB **~0 V** (oynuyor). Yani kart üstü VP
   regülatörü ÇALIŞMIYOR, bq NPNB'yi sürmüyor; VP 4.97 V başka kaynaktan geliyor. En olası
   (doğrulanmadı): FTDI kablosunun USB 5 V'u J3-3 → D19 → Q18 → VIO → (SW2 DIFF yolu
-  VIO-REG/R62) → VP. Sıradaki kontrol: VIO TP gerilimi ve SW2 konumu (kullanıcıya soruldu).
+  VIO-REG/R62) → VP.
+- VIO TP = 4.869 V (USB ~5.1 V − D19 Schottky), VP1'den ~0.1 V düşük → VIO yolu VP'yi
+  beslemiyor; o şüphe çürüdü. Q17 ölçümlerinde temas sorunu olabilir (taban okuması
+  "sürekli değişiyordu"): VDIG + D22 LED ~8 mA çekiyor ve emitör düğümünü besleyebilecek tek
+  eleman Q17. Gerekirse R54 uçları arası gerilim ölçülmeli (~8 mA × 200 Ω ≈ 1.6 V beklenir).
+- **SW2 bu kartta CTS 204-212, iki ayrı sürgülü DIP** (şemadaki tek kollu 204-221ST değil).
+  "ON ↑" = DIFF tarafı. Bulunan konum: sürgü 1 ON (DIFF), sürgü 2 OFF (SINGLE): karışık,
+  kılavuzda tanımsız. PC'ye doğrudan bağlıyken ikisi de SINGLE (OFF) olmalı (SLUUBA7 6.5).
+  Kullanıcıdan sürgü 1'i OFF yapması istendi; sonra bq_tani ile VP_CLAMP yeniden kontrol edilecek.
 - 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
   VP1'e çekili. Bu ölçümde AUX (4.970 V) multimetredeki VP1 ile (4.972 V) örtüştü, ama
   VP 5 V'un üstündeyken AUX bunu gösteremez; VP için tek başına delil sayma.
