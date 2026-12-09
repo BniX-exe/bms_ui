@@ -53,11 +53,14 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
 - 2026-12-09 gerçek EVM'de doğrulandı: yeni başlatmayla CMPUV, CHIP ve COMM temizleniyor,
   DEVCONFIG=0x10 / NCHAN=8 geri okunuyor, haberleşme hatasız. **Kalan tek arıza
   FAULT_SYS = 0x01 VP_CLAMP** (FAULT_SUM 0x0100, nFAULT aktif). Temizlendiği anda yeniden
-  set oluyor: süren bir donanım/besleme koşulu, yazılımla maskelenmemeli. Muhtemel neden:
-  EVM TOP/BAT16 beslemesi ya da kullanılmayan BAT9-16 girişleri hücre 8'in + ucuna bağlı
-  değil (doğrulanmadı, kullanıcıya soruldu).
-- 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de VP'ye
-  çekili olduğundan bu değer VP ≈ 4.97 V demek (normal 5.1-5.5 V), VP_CLAMP ile tutarlı.
+  set oluyor: süren bir donanım koşulu, yazılımla maskelenmemeli. Nedeni bilinmiyor:
+  kablolama doğru (bq_tani adım 8: H9-H16 3-8 mV yani üst hücreye kısa devre; VMODULE
+  31.2 V = 8 hücre toplamı). EVM: kollektör direnci 400 Ω (R52+R54), J3-3 (FTDI 5 V)
+  yalnızca VIO'yu besler (D19 + Q18, SW2=SINGLE). Sıradaki adım: TP VP1 / VDIG / NPNB
+  multimetreyle ölçülmeli (kullanıcıya soruldu).
+- 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
+  VP1'e çekili, ama 5 V ADC aralığının tepesinde olduğundan VP'yi tahmin etmek için
+  KULLANILAMAZ (önceki "VP ≈ 4.97 V" çıkarımı yanlıştı).
 - Aynı gün ölçülen hücreler: 3.924 3.925 3.925 4.019 3.922 3.926 3.837 4.006 V
   (paket 31.49 V, ΔV ≈ 182 mV: dengesizlik uyarısı beklenir).
 

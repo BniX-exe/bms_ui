@@ -121,10 +121,9 @@ def test_comp_threshold_codes():
 
 
 def test_vp_clamp_hint():
-    h = BQ.fault_sys_hints(0x01, 4.97)
-    assert len(h) == 2 and "VP_CLAMP" in h[0] and "VP ≈ 4.97 V" in h[1]
+    h = BQ.fault_sys_hints(0x01)
+    assert len(h) == 1 and "VP_CLAMP" in h[0] and "TP VP1" in h[0]
     assert BQ.fault_sys_hints(0x80) == []           # SYS_RESET açıklama gerektirmez
-    assert len(BQ.fault_sys_hints(0x01, 5.0)) == 1  # tavanda: VP tahmini yapılamaz
 
 
 def test_check_unused_inputs():

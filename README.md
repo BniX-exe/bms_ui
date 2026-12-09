@@ -129,11 +129,12 @@ bağlantısına (hücre 8'in + ucu) kısa devre edilmesini ister; bu yapılmamı
 yapılması önerilir.
 
 **Gerçek EVM'de sonuç (v0.5):** CMPUV, CHIP ve COMM temizleniyor. Kalan tek arıza
-FAULT_SYS **VP_CLAMP** (FAULT_SUM 0x0100): VP regülatörü 5.3 V'u tutamıyor. Boştaki AUX
-girişleri (VP'ye çekili) 4.97 V okuyor, bu da VP'nin 5.1 V alt sınırının altında olduğunu
-gösteriyor. Bu bir besleme/kablo durumudur, yazılımla temizlenmez ve maskelenmez; olay
-günlüğü bunu açıklamasıyla birlikte yazar. EVM'in TOP/BAT16 ucunun ve kullanılmayan
-BAT9-16 girişlerinin bağlantısını kontrol edin.
+FAULT_SYS **VP_CLAMP** (FAULT_SUM 0x0100): VP regülatörünün transistör tabanı (NPNB)
+kırpılıyor. Temizlendiği anda yeniden set olduğu için süren bir donanım koşuludur;
+yazılımla maskelenmez, olay günlüğü açıklamasıyla yazar. Kablolama doğrulandı
+(`tools/bq_tani.py` adım 8: kullanılmayan H9-H16 girişleri üst hücreye kısa devre, TOP
+paketin + ucunda). Nedeni için EVM'de TP VP1 (5.1-5.5 V olmalı), VDIG ve NPNB
+multimetreyle ölçülmeli.
 
 Açık/kısa devre sıcaklık girişleri gerilimleriyle birlikte
 günlüğe yazılır (AUX girişleri EVM'de 10 kΩ ile ~5.3 V'a çekili, NTC yokken ~4.97 V

@@ -58,7 +58,6 @@ class BqDirectTransport(Transport):
         self._last_fault_sum = None
         self._pending_clear = False
         self._last_open_aux: list = []
-        self._last_aux: list = []
         self.raw_log_left = 30   # ilk 30 işlem ham olarak günlüğe
 
     # ------------------------------------------------------------------
@@ -316,8 +315,7 @@ class BqDirectTransport(Transport):
                 names = BQ.FAULT_SYS_BITS if reg == BQ.REG_FAULT_SYS else BQ.FAULT_DEV_BITS
                 self._text(f"  {short} ayrıntı (0x{reg:02X}) = 0x{v:0{nb * 2}X}  {BQ.decode_bits(v, names)}")
                 if reg == BQ.REG_FAULT_SYS:
-                    aux = [self._last_aux[i] for i in self._last_open_aux if i < len(self._last_aux)]
-                    for h in BQ.fault_sys_hints(v, sum(aux) / len(aux) if aux else None):
+                    for h in BQ.fault_sys_hints(v):
                         self._text(f"  → {h}")
             else:
                 self._text(f"  {short} ayrıntı (0x{reg:02X}) = 0x{v:0{nb * 2}X}")
@@ -343,7 +341,6 @@ class BqDirectTransport(Transport):
                 data = self._transact(BQ.sample_command(self.dev), expect_len=2 * (self.n_cells + self.n_aux))
                 cells, aux = BQ.decode_samples(data, self.n_cells, self.n_aux)
                 temps = [BQ.ntc_temperature(v, *self.ntc) for v in aux]
-                self._last_aux = aux
                 status = STATUS_NO_CURRENT
                 open_aux = [i for i, t in enumerate(temps) if t != t]
                 if open_aux:
