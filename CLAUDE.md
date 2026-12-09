@@ -72,7 +72,13 @@ Mac'teki sistem Python'u 3.9; projede uv ile kurulan 3.12 `.venv` kullanılıyor
 - **SW2 bu kartta CTS 204-212, iki ayrı sürgülü DIP** (şemadaki tek kollu 204-221ST değil).
   "ON ↑" = DIFF tarafı. Bulunan konum: sürgü 1 ON (DIFF), sürgü 2 OFF (SINGLE): karışık,
   kılavuzda tanımsız. PC'ye doğrudan bağlıyken ikisi de SINGLE (OFF) olmalı (SLUUBA7 6.5).
-  Kullanıcıdan sürgü 1'i OFF yapması istendi; sonra bq_tani ile VP_CLAMP yeniden kontrol edilecek.
+- Sürgü 1 OFF yapılınca (ikisi de SINGLE, TI'nin önerdiği konum): **D22 (VP LED) söndü, bq hiç
+  yanıt vermiyor** (WAKE darbesi dahil, RX boş, CTS/nFAULT aktif). Yani kart VP'yi kendi
+  regülatörüyle kuramıyor; önceki çalışma karışık SW2 konumunda VP'nin başka yoldan (büyük
+  olasılıkla USB tarafından) beslenmesiyle oluyordu. Tutarlı açıklama (DOĞRULANMADI): NPNB →
+  R57 (0 Ω) → Q17 tabanı yolu kopuk (R57/lehim/iz) ya da Q17 arızalı: taban boşta (~0 V,
+  oynayan okuma), kollektör akımı yok, bq yüksüz NPNB'yi kırpıyor → VP_CLAMP. Kontrol: kart
+  enerjisizken (J1 ve USB çıkarılmış) NPNB pini - R57 - Q17 taban bacağı süreklilik ölçümü.
 - 4 AUX girişi 4.97 V okuyor: NTC bağlı değil (açık devre → NaN). Girişler EVM'de 10 kΩ ile
   VP1'e çekili. Bu ölçümde AUX (4.970 V) multimetredeki VP1 ile (4.972 V) örtüştü, ama
   VP 5 V'un üstündeyken AUX bunu gösteremez; VP için tek başına delil sayma.
