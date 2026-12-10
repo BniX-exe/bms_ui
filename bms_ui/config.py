@@ -56,7 +56,7 @@ class CellConfig:
     capacity_ah: float = 2.5
     r0_mohm: float = 30.0          # hücre iç direnci (SoC tahmininde IR düzeltmesi)
     n_cells: int = 8
-    n_temps: int = 4
+    n_temps: int = 8               # EVM J2: AUX0-AUX7, hücre başına bir NTC
     balance_threshold_mv: float = 10.0
     soh_rest_s: float = 120.0      # SoH için OCV okumadan önce gereken dinlenme süresi
 
@@ -84,11 +84,13 @@ class ConnectionConfig:
     bq_port: str = ""
     bq_baud: int = 250000
     bq_init: bool = True
-    # AUX termistör bölücüsü (EVM şemasına göre DOĞRULAYIN): Vref, üst direnç, NTC R25, Beta
-    bq_ntc_vref: float = 5.0
+    # AUX termistör bölücüsü: üst direnç EVM'de VP1'e bağlı 10 kΩ (SLUUBA7A 5.2.4).
+    # Vref = bu EVM'de ölçülen VP1 (4.972 V, 2026-12-09; normali 5.3 V, kart düzelirse değiştirin).
+    # NTC: Murata NXFT15XH103FA2B100, 10 kΩ, B25/50 = 3380 K.
+    bq_ntc_vref: float = 4.97
     bq_ntc_rpull: float = 10000.0
     bq_ntc_r25: float = 10000.0
-    bq_ntc_beta: float = 3435.0
+    bq_ntc_beta: float = 3380.0
 
 
 @dataclass

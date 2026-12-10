@@ -153,7 +153,8 @@ seçin, kablonun COM portunu ve 250000 baud'u seçip bağlanın.
 - **Akım ölçülmez**, çünkü akım kartı TMS570'e bağlanacak. SoC yalnızca dinlenme
   OCV'sinden tahmin edilir, SoH hesaplanamaz.
 - Sıcaklıklar AUX gerilimlerinden NTC formülüyle hesaplanır. Varsayılan değerler
-  10 kΩ pull-up, 10 kΩ NTC, B = 3435 ve 5 V. Bunlar **Ayarlar**'dan değiştirilebilir;
+  10 kΩ pull-up, 10 kΩ NTC (Murata NXFT15XH103FA2B100), B = 3380 ve 4.97 V
+  (bu EVM'de ölçülen VP1). Bunlar **Ayarlar**'dan değiştirilebilir;
   EVM şemasından doğrulayın.
 - Komut çerçeveleri ve CRC, TI SLVA617'deki örnek çerçevelerle bayt bayt
   aynı (`tests/test_bq76pl455.py`). Kod henüz gerçek EVM'de denenmedi; ilk
@@ -195,14 +196,17 @@ Sanal COM çifti (Windows'ta com0com) ile `--serial COM11`, CAN ile
   2.80 V arıza, 30 mΩ. Hücrenin veri sayfası gelince **⚙ Ayarlar** penceresinden
   güncelleyin. OCV–SoC tabloları da tipik değerler. Gerçek hücre için döngü
   cihazıyla ölçülmüş bir tablo kullanmak SoC tahminini çok iyileştirir.
-- **Sıcaklık sensörü sayısı** 4 kabul edildi (ayarlanabilir).
+- **Sıcaklık sensörü sayısı** 8 (hücre başına bir NTC, EVM J2 AUX0-AUX7; ayarlanabilir).
 - **Akım kartı:** Şönt Ohmite SH6918F700APEP, 50 µΩ ±%1 (şemada "700A").
   INA296A2 kazancı 20 V/V, ADA4528 tampon olarak bağlı. Bu yüzden çıkış yalnızca
   **1 mV/A** oluyor; birkaç amperlik test akımlarında sıfır-akım ofseti önemli,
   akım yokken kalibrasyon yapılmalı. INA296 referansı ile LTC2484 referans
   gerilimi henüz ölçülmedi.
-- **bq doğrudan mod:** Termistör bölücü değerleri ve CBCONFIG (dengeleme
-  zamanlayıcısı) varsayılanları EVM'de doğrulanmalı.
+- **bq doğrudan mod:** Termistör bölücüsü: 10 kΩ pull-up EVM kılavuzundan (VP1'e),
+  bölücü gerilimi 4.97 V bu EVM'de multimetreyle ölçülen VP1, B = 3380 Murata
+  NXFT15XH103FA2B100 sensöründen. Gerçek sensörle okunan sıcaklık henüz bir
+  referans termometreyle karşılaştırılmadı. CBCONFIG (dengeleme zamanlayıcısı)
+  varsayılanları EVM'de doğrulanmalı.
 - Simülatördeki pasif dengeleme akımı 100 mA olarak alındı, gerçek EVM
   direncine göre farklı olabilir.
 

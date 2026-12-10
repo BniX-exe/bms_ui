@@ -30,9 +30,9 @@ STATUS_NO_CURRENT = 1 << 9   # model.STATUS_BITS[9]
 class BqDirectTransport(Transport):
     name = "bq76PL455EVM doğrudan"
 
-    def __init__(self, port: str, baud: int = 250000, n_cells: int = 8, n_aux: int = 4,
+    def __init__(self, port: str, baud: int = 250000, n_cells: int = 8, n_aux: int = 8,
                  dev: int = 0, period_ms: int = 250, init_device: bool = True,
-                 ntc=(5.0, 10000.0, 10000.0, 3435.0),
+                 ntc=(4.97, 10000.0, 10000.0, 3380.0),
                  comp_uv_v: float = 2.80, comp_ov_v: float = 4.25) -> None:
         self.port = port
         self.baud = baud
