@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bms_ui import bq76pl455 as BQ        # noqa: E402
 from bms_ui.sim_mcu import SimMcu         # noqa: E402
 
-NTC = (5.0, 10000.0, 10000.0, 3435.0)
+NTC = (4.97, 10000.0, 10000.0, 3380.0)
 
 
 # Checksum'a dahil OLMAYAN kayıtlar (durum/arıza/komut); gerisi yapılandırma sayılır
